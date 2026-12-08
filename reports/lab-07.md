@@ -4,8 +4,7 @@
 **Тема:** Слой бизнес-логики и CRUD REST API  
 **Вариант:** № 9, Task Tracker / Kanban  
 **Выполнила:** Луцюк Владлена, группа И-2-23  
-**Репозиторий и тег:** https://github.com/Vladlenalutsyuk/taskflow, [указать тег после создания]  
-
+**Репозиторий:** https://github.com/Vladlenalutsyuk/taskflow  
 ## Цель работы
 
 Реализовать бизнес-правила TaskFlow в сервисном слое и предоставить CRUD-операции через REST API.
