@@ -1,0 +1,431 @@
+openapi: 3.0.3
+info:
+  title: TaskFlow API
+  version: 1.0.0
+  description: REST API для Kanban-системы управления задачами, вариант 9.
+servers:
+  - url: /api/v1
+tags:
+  - name: Authentication
+  - name: Boards
+  - name: Tasks
+  - name: Time entries
+paths:
+  /health:
+    servers: [{ url: /api/v1 }, { url: / }]
+    get:
+      tags: [Authentication]
+      summary: Проверить состояние API и PostgreSQL
+      security: []
+      responses:
+        '200': { description: API и база доступны }
+        '503': { description: База недоступна }
+  /auth/register:
+    post:
+      tags: [Authentication]
+      summary: Создать учётную запись
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterInput' }
+      responses:
+        '201':
+          description: Учётная запись создана
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Войти и получить JWT
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginInput' }
+      responses:
+        '200':
+          description: Токен выдан
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /me:
+    get:
+      tags: [Authentication]
+      summary: Получить текущего пользователя
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Профиль пользователя, content: { application/json: { schema: { $ref: '#/components/schemas/UserEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /boards:
+    get:
+      tags: [Boards]
+      summary: Список досок текущего пользователя
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200': { description: Список досок, content: { application/json: { schema: { $ref: '#/components/schemas/BoardsEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Boards]
+      summary: Создать доску и три начальных статуса
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/BoardInput' } } }
+      responses:
+        '201':
+          description: Доска создана
+          headers: { Location: { schema: { type: string } } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/BoardEnvelope' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /boards/{boardId}:
+    parameters: [{ $ref: '#/components/parameters/BoardId' }]
+    get:
+      tags: [Boards]
+      summary: Получить доску
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Доска, content: { application/json: { schema: { $ref: '#/components/schemas/BoardEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Boards]
+      summary: Изменить доску
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/BoardPatch' } } }
+      responses:
+        '200': { description: Доска обновлена, content: { application/json: { schema: { $ref: '#/components/schemas/BoardEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Boards]
+      summary: Удалить доску без связанных задач
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Доска удалена }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /boards/{boardId}/members:
+    parameters: [{ $ref: '#/components/parameters/BoardId' }]
+    get:
+      tags: [Boards]
+      summary: Список участников доски
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Участники, content: { application/json: { schema: { $ref: '#/components/schemas/MembersEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Boards]
+      summary: Добавить зарегистрированного пользователя на доску
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/MemberInput' } } }
+      responses:
+        '201': { description: Участник добавлен, content: { application/json: { schema: { $ref: '#/components/schemas/MemberEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /boards/{boardId}/statuses:
+    parameters: [{ $ref: '#/components/parameters/BoardId' }]
+    get:
+      tags: [Boards]
+      summary: Список статусов доски
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Статусы, content: { application/json: { schema: { $ref: '#/components/schemas/StatusesEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Boards]
+      summary: Добавить статус на доску
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/StatusInput' } } }
+      responses:
+        '201': { description: Статус создан, content: { application/json: { schema: { $ref: '#/components/schemas/StatusEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /boards/{boardId}/tasks:
+    parameters: [{ $ref: '#/components/parameters/BoardId' }]
+    get:
+      tags: [Tasks]
+      summary: Список задач доски
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200': { description: Задачи, content: { application/json: { schema: { $ref: '#/components/schemas/TasksEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Tasks]
+      summary: Создать задачу
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TaskInput' } } }
+      responses:
+        '201': { description: Задача создана, headers: { Location: { schema: { type: string } } }, content: { application/json: { schema: { $ref: '#/components/schemas/TaskEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /tasks/{taskId}:
+    parameters: [{ $ref: '#/components/parameters/TaskId' }]
+    get:
+      tags: [Tasks]
+      summary: Получить задачу
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Задача, content: { application/json: { schema: { $ref: '#/components/schemas/TaskEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Tasks]
+      summary: Изменить поля задачи или её статус
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TaskPatch' } } }
+      responses:
+        '200': { description: Задача обновлена, content: { application/json: { schema: { $ref: '#/components/schemas/TaskEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Tasks]
+      summary: Удалить задачу
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Задача удалена }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /tasks/{taskId}/time-entries:
+    parameters: [{ $ref: '#/components/parameters/TaskId' }]
+    get:
+      tags: [Time entries]
+      summary: Просмотреть записи времени по задаче
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Записи времени, content: { application/json: { schema: { $ref: '#/components/schemas/TimeEntriesEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Time entries]
+      summary: Записать затраченное время
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TimeEntryInput' } } }
+      responses:
+        '201': { description: Запись создана, content: { application/json: { schema: { $ref: '#/components/schemas/TimeEntryEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    BoardId: { name: boardId, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
+    TaskId: { name: taskId, in: path, required: true, schema: { type: string, pattern: '^[1-9][0-9]*$' } }
+  responses:
+    BadRequest: { description: Некорректный запрос, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+    Unauthorized: { description: Требуется действительный JWT, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+    Forbidden: { description: Недостаточно прав, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+    NotFound: { description: Ресурс не найден, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+    Conflict: { description: Конфликт с текущими данными, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+  schemas:
+    RegisterInput:
+      type: object
+      additionalProperties: false
+      required: [name, email, password]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 255 }
+        password: { type: string, minLength: 10, maxLength: 128, writeOnly: true }
+    LoginInput:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, writeOnly: true }
+    BoardInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 150 }
+        description: { type: string, maxLength: 5000 }
+    BoardPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 150 }
+        description: { type: string, nullable: true, maxLength: 5000 }
+    MemberInput:
+      type: object
+      additionalProperties: false
+      required: [email, role]
+      properties:
+        email: { type: string, format: email }
+        role: { type: string, enum: [manager, executor] }
+    StatusInput:
+      type: object
+      additionalProperties: false
+      required: [name, position]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 50 }
+        position: { type: integer, minimum: 0 }
+    TaskInput:
+      type: object
+      additionalProperties: false
+      required: [title, statusId]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 10000 }
+        statusId: { type: string, pattern: '^[1-9][0-9]*$' }
+        assigneeId: { type: string, pattern: '^[1-9][0-9]*$' }
+        dueAt: { type: string, format: date-time }
+    TaskPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, nullable: true, maxLength: 10000 }
+        statusId: { type: string, pattern: '^[1-9][0-9]*$' }
+        assigneeId: { type: string, nullable: true, pattern: '^[1-9][0-9]*$' }
+        dueAt: { type: string, nullable: true, format: date-time }
+    TimeEntryInput:
+      type: object
+      additionalProperties: false
+      required: [minutes]
+      properties:
+        minutes: { type: integer, minimum: 1, maximum: 1440 }
+        comment: { type: string, maxLength: 2000 }
+    User:
+      type: object
+      required: [id, name, email]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string, format: email }
+        createdAt: { type: string, format: date-time }
+    Board:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        role: { type: string, enum: [manager, executor] }
+        createdAt: { type: string, format: date-time }
+    Task:
+      type: object
+      properties:
+        id: { type: string }
+        boardId: { type: string }
+        statusId: { type: string }
+        statusName: { type: string }
+        assigneeId: { type: string, nullable: true }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        dueAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        totalMinutes: { type: integer }
+    TimeEntry:
+      type: object
+      properties:
+        id: { type: string }
+        taskId: { type: string }
+        userId: { type: string }
+        minutes: { type: integer }
+        comment: { type: string, nullable: true }
+        userName: { type: string }
+        createdAt: { type: string, format: date-time }
+    LoginResult:
+      type: object
+      properties:
+        accessToken: { type: string }
+        tokenType: { type: string, example: Bearer }
+        expiresIn: { type: string }
+        user: { $ref: '#/components/schemas/User' }
+    UserEnvelope: { type: object, properties: { data: { $ref: '#/components/schemas/User' } } }
+    LoginEnvelope: { type: object, properties: { data: { $ref: '#/components/schemas/LoginResult' } } }
+    BoardEnvelope: { type: object, properties: { data: { $ref: '#/components/schemas/Board' } } }
+    BoardsEnvelope: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Board' } } } }
+    Member:
+      type: object
+      properties:
+        id: { type: string }
+        boardId: { type: string }
+        userId: { type: string }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [manager, executor] }
+    MemberEnvelope: { type: object, properties: { data: { $ref: '#/components/schemas/Member' } } }
+    MembersEnvelope: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Member' } } } }
+    Status:
+      type: object
+      properties:
+        id: { type: string }
+        boardId: { type: string }
+        name: { type: string }
+        position: { type: integer }
+    StatusEnvelope: { type: object, properties: { data: { $ref: '#/components/schemas/Status' } } }
+    StatusesEnvelope: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Status' } } } }
+    TaskEnvelope: { type: object, properties: { data: { $ref: '#/components/schemas/Task' } } }
+    TasksEnvelope: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Task' } } } }
+    TimeEntryEnvelope: { type: object, properties: { data: { $ref: '#/components/schemas/TimeEntry' } } }
+    TimeEntriesEnvelope: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/TimeEntry' } } } }
+    ErrorEnvelope:
+      type: object
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            requestId: { type: string, format: uuid }
+            details: { type: array, items: { type: object } }
