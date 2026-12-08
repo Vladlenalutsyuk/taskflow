@@ -155,6 +155,4 @@ TEST_DATABASE_URL=postgres://taskflow:taskflow_dev@localhost:5432/taskflow_test 
 - [ERD: сущности и связи](docs/erd.png) · [исходник](docs/erd.puml)
 - [Контракт OpenAPI](docs/openapi.yaml)
 - [Карта лабораторных и темы защиты](docs/labs-and-defense.md)
-- [Краткие ответы на контрольные вопросы](docs/defense-answers.md)
-- [Чек-лист перед сдачей](docs/submission-checklist.md)
-- [Индекс отчётов](reports/README.md)
+
