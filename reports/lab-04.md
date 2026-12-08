@@ -30,7 +30,6 @@ curl -i http://localhost:3000/health
 Отдельный запуск одиночного контейнера командой `docker run` не проверялся; Compose запускает приложение вместе с необходимой PostgreSQL.
 
 **Фактический результат:** Compose собрал образы `taskflow-labs-1-10-app` и `taskflow-labs-1-10-migrate`; сервисы `app` и `db` показывали `healthy`; `/health` вернул HTTP 200.  
-**Снимок:** приложить вывод сборки и статус `docker compose ps`.
 
 ## Вывод и подготовка к защите
 
